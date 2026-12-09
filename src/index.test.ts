@@ -153,4 +153,22 @@ describe('plugin configs', () => {
       .toEqual([{ ruleId: 'harlanzw/no-test-file-reads', severity: 1 }])
     expect(linter.verify(code, configs, 'src/example.js')).toEqual([])
   })
+
+  it('keeps prompt-missing-examples opt-in and enables prompt-no-boosters in prompt presets', () => {
+    expect(plugin.rules).toHaveProperty('prompt-missing-examples')
+    expect(plugin.rules).toHaveProperty('prompt-no-boosters')
+
+    for (const preset of ['prompt:recommended', 'prompt:strict', 'prompt:skill'] as const) {
+      const config = plugin.configs?.[preset] as LinterTypes.Config[]
+      const rules = Object.assign({}, ...config.map(block => block.rules ?? {}))
+
+      expect(rules, `${preset} must keep prompt-missing-examples opt-in`).not.toHaveProperty('harlanzw/prompt-missing-examples')
+      expect(rules['harlanzw/prompt-no-boosters']).toBe(preset === 'prompt:strict' ? 'error' : 'warn')
+    }
+
+    const recommended = Object.assign({}, ...(plugin.configs?.['prompt:recommended'] as LinterTypes.Config[]).map(block => block.rules ?? {}))
+    const strict = Object.assign({}, ...(plugin.configs?.['prompt:strict'] as LinterTypes.Config[]).map(block => block.rules ?? {}))
+    expect(recommended).not.toHaveProperty('harlanzw/prompt-ambiguous-quantifier')
+    expect(strict['harlanzw/prompt-ambiguous-quantifier']).toBe('warn')
+  })
 })

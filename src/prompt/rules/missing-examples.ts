@@ -17,10 +17,10 @@ const examplePatterns = [
 export default {
   meta: {
     type: 'suggestion' as const,
-    docs: { description: 'Warn when output format is specified but no examples are provided' },
+    docs: { description: 'Warn when a format-sensitive output schema is specified without varied examples (opt-in)' },
     schema: [],
     messages: {
-      missing: 'Output format specified but no examples provided. Adding a few-shot example can clarify expected structure.',
+      missing: 'Output format specified without examples. Add varied examples only if the output shape is strictly format-sensitive; a single example can cause models to over-index on its tone and length.',
     },
   },
   create(context: any) {

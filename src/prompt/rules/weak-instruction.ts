@@ -1,6 +1,6 @@
 import type { DocumentNode } from '../types'
-import { STRENGTH_PATTERNS, WEAK_TO_STRONG } from '../constants'
-import { getCodeBlockLines, getFrontmatterEnd, shouldSkipLine } from '../utils'
+import { STRENGTH_PATTERNS } from '../constants'
+import { getCodeBlockLines, getFrontmatterEnd, isInScope, isInsideCompoundIdentifier, parseLineScopes, shouldSkipLine } from '../utils'
 
 const REGEX_1 = /[.*+?^${}()|[\]\\]/g
 
@@ -13,17 +13,15 @@ const COMPILED = STRENGTH_PATTERNS.weak.map((pattern) => {
 export default {
   meta: {
     type: 'suggestion' as const,
-    docs: { description: 'Disallow weak instruction language that models may interpret inconsistently' },
-    hasSuggestions: true as const,
+    docs: { description: 'Disallow hedging language in prompt instructions; prefer direct imperative phrasing' },
     schema: [],
     messages: {
-      weak: 'Weak instruction: "{{found}}". Use "{{suggestion}}" for more consistent behavior.',
-      strengthen: 'Replace with "{{suggestion}}"',
+      weak: 'Weak instruction: "{{found}}". Use direct imperative phrasing instead of hedging.',
     },
   },
   create(context: any) {
     return {
-      document(node: DocumentNode) {
+      document(_node: DocumentNode) {
         const sourceCode = context.sourceCode
         const lines: string[] = sourceCode.lines
         const codeBlockLines = getCodeBlockLines(lines)
@@ -34,32 +32,25 @@ export default {
             continue
 
           const line = lines[i]
+          const scopes = parseLineScopes(line)
           for (let wi = 0; wi < COMPILED.length; wi++) {
             const regex = COMPILED[wi]
             regex.lastIndex = 0
             let match: RegExpExecArray | null
             while ((match = regex.exec(line)) !== null) {
-              const suggestion = WEAK_TO_STRONG[match[0].toLowerCase()] ?? 'Must'
-              const lineNode = node.children[i]
-              const startOffset = lineNode.position.start.offset + match.index
-              const endOffset = startOffset + match[0].length
+              const matchEnd = match.index + match[0].length
+              if (isInsideCompoundIdentifier(line, match.index, matchEnd))
+                continue
+              if (isInScope(scopes, match.index, matchEnd, ['code', 'link-url']))
+                continue
 
               context.report({
                 loc: {
                   start: { line: i + 1, column: match.index + 1 },
-                  end: { line: i + 1, column: match.index + match[0].length + 1 },
+                  end: { line: i + 1, column: matchEnd + 1 },
                 },
                 messageId: 'weak',
-                data: { found: match[0], suggestion },
-                // suggestion, not autofix: "might" -> "Will" flips possibility
-                // into obligation, which --fix must never do silently
-                suggest: [{
-                  messageId: 'strengthen',
-                  data: { suggestion },
-                  fix(fixer: any) {
-                    return fixer.replaceTextRange([startOffset, endOffset], suggestion)
-                  },
-                }],
+                data: { found: match[0] },
               })
             }
           }
