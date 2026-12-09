@@ -4,16 +4,19 @@ export const STRENGTH_PATTERNS: Record<string, readonly string[]> = {
   weak: ['try to', 'consider', 'when appropriate', 'if possible', 'might', 'could', 'may want to', 'optionally'],
 }
 
-export const WEAK_TO_STRONG: Record<string, string> = {
-  'try to': 'Always',
-  'consider': 'Must',
-  'when appropriate': 'Always',
-  'if possible': 'Must',
-  'might': 'Will',
-  'could': 'Must',
-  'may want to': 'Must',
-  'optionally': 'Always',
-}
+export const BOOSTER_WORDS: readonly string[] = [
+  'UNDER NO CIRCUMSTANCES',
+  'CRITICAL',
+  'IMPORTANT',
+  'MUST',
+  'ALWAYS',
+  'NEVER',
+  'MANDATORY',
+  'STRICTLY',
+  'ESSENTIAL',
+  'FORBIDDEN',
+  'PROHIBITED',
+]
 
 export const AMBIGUOUS_QUANTIFIERS: readonly string[] = [
   'a few',
@@ -26,18 +29,6 @@ export const AMBIGUOUS_QUANTIFIERS: readonly string[] = [
   'various',
   'numerous',
 ]
-
-export const QUANTIFIER_SUGGESTIONS: Record<string, string> = {
-  'a few': '2-3',
-  'some': 'specific',
-  'sometimes': 'in specific cases',
-  'occasionally': 'in ~10% of cases',
-  'often': 'in most cases',
-  'many': '10+',
-  'several': '5-7',
-  'various': 'the following specific',
-  'numerous': '10+',
-}
 
 export const CHARS_PER_TOKEN = 4
 

@@ -40,6 +40,7 @@ import promptInefficientToken from './prompt/rules/inefficient-token'
 import promptInstructionDilution from './prompt/rules/instruction-dilution'
 import promptLargePrompt from './prompt/rules/large-prompt'
 import promptMissingExamples from './prompt/rules/missing-examples'
+import promptNoBoosters from './prompt/rules/no-boosters'
 import promptNoTrailingSpaces from './prompt/rules/no-trailing-spaces'
 import pnpmRequireTrustPolicy from './prompt/rules/pnpm-require-trust-policy'
 import promptDanglingPath from './prompt/rules/prompt-dangling-path'
@@ -155,6 +156,7 @@ const rules = defineRules({
   'prompt-instruction-dilution': promptInstructionDilution,
   'prompt-large-prompt': promptLargePrompt,
   'prompt-missing-examples': promptMissingExamples,
+  'prompt-no-boosters': promptNoBoosters,
   'prompt-no-trailing-spaces': promptNoTrailingSpaces,
   'prompt-redundant-instruction': promptRedundantInstruction,
   'prompt-skill-frontmatter-required': promptSkillFrontmatterRequired,
@@ -198,8 +200,8 @@ const plugin: ESLint.Plugin = {
 // Prompt config: recommended
 const promptRecommendedRules: Record<string, Linter.RuleSeverity> = {
   'harlanzw/prompt-weak-instruction': 'warn',
+  'harlanzw/prompt-no-boosters': 'warn',
   'harlanzw/prompt-instruction-dilution': 'warn',
-  'harlanzw/prompt-ambiguous-quantifier': 'warn',
   'harlanzw/prompt-vague-term': 'warn',
   'harlanzw/prompt-unresolved-reference': 'warn',
   'harlanzw/prompt-unclosed-code-fence': 'error',
@@ -208,7 +210,6 @@ const promptRecommendedRules: Record<string, Linter.RuleSeverity> = {
   'harlanzw/prompt-empty-section': 'warn',
   'harlanzw/prompt-redundant-instruction': 'warn',
   'harlanzw/prompt-subsumed-constraint': 'warn',
-  'harlanzw/prompt-missing-examples': 'warn',
   'harlanzw/prompt-example-mismatch': 'warn',
   'harlanzw/prompt-empty-variable': 'error',
   'harlanzw/prompt-undefined-variable': 'warn',
@@ -235,7 +236,8 @@ plugin.configs!['prompt:strict'] = [
     rules: {
       ...promptRecommendedRules,
       'harlanzw/prompt-weak-instruction': 'error',
-      'harlanzw/prompt-ambiguous-quantifier': 'error',
+      'harlanzw/prompt-no-boosters': 'error',
+      'harlanzw/prompt-ambiguous-quantifier': 'warn',
       'harlanzw/prompt-vague-term': 'error',
       'harlanzw/prompt-inefficient-token': 'warn',
       'harlanzw/prompt-no-trailing-spaces': 'warn',

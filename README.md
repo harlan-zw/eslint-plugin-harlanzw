@@ -96,6 +96,7 @@ The rules are organized into the following categories:
 | [`ai-deslop-vue-ts-lang`](./src/prompt/rules/deslop-vue-ts-lang.ts) | require `lang="ts"` on Vue `<script>` blocks in code examples |
 | **Prompt** | |
 | [`prompt-dangling-path`](./src/prompt/rules/prompt-dangling-path.ts) | flag a backticked repository path in an instruction file that does not exist |
+| [`prompt-no-boosters`](./src/prompt/rules/no-boosters.ts) | disallow ALL-CAPS emphasis boosters (`MUST`, `CRITICAL`, `IMPORTANT`) in prompt instructions |
 | **Docs** | |
 | [`docs-work-brief-contract`](./src/prompt/rules/docs-work-brief-contract.ts) | require every open brief in docs/work to carry the fields that make it auditable |
 | [`docs-reference-no-status`](./src/prompt/rules/docs-reference-no-status.ts) | forbid a Status line in a reference document, where location already carries status |
@@ -108,7 +109,7 @@ The rules are organized into the following categories:
 | [`vue-no-dynamic-tailwind-classes`](./src/rules/vue-no-dynamic-tailwind-classes.md) | use complete Tailwind class names in Vue bindings |
 <!-- rules:end -->
 
-The plugin also includes 21 **prompt linting** rules for `.prompt.md` and `.skill.md` files. See the [prompt configs](#prompt-rules) section below.
+The plugin also includes 22 **prompt linting** rules for `.prompt.md` and `.skill.md` files. See the [prompt configs](#prompt-rules) section below.
 
 ## Installation
 
@@ -367,7 +368,7 @@ export default [
 
 ### Prompt Rules
 
-21 rules for linting `.prompt.md` and `.skill.md` files using a custom prompt language:
+22 rules for linting `.prompt.md` and `.skill.md` files using a custom prompt language:
 
 ```js
 import { plugin } from 'eslint-plugin-harlanzw'
@@ -380,6 +381,8 @@ export default [
   // ...plugin.configs['prompt:skill'],
 ]
 ```
+
+`prompt-no-boosters` flags ALL-CAPS emphasis (`CRITICAL`, `IMPORTANT`, `MUST`, `ALWAYS`, `NEVER`) in all prompt presets. `prompt-missing-examples` is opt-in and disabled by default to avoid single-example over-indexing. `prompt-ambiguous-quantifier` is enabled only in `prompt:strict`.
 
 ### pnpm Rules
 

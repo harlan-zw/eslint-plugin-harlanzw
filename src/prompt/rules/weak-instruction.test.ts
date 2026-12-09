@@ -5,9 +5,10 @@ const ruleTester = createPromptRuleTester()
 
 ruleTester.run('harlanzw/prompt-weak-instruction', rule, {
   valid: [
-    'Always use TypeScript.',
-    'You must follow the style guide.',
+    'Use TypeScript.',
+    'Follow the style guide.',
     'Never use var.',
+    'Avoid `try to` in prompt prose.',
     '```\ntry to do something\n```',
   ],
   invalid: [
@@ -15,32 +16,28 @@ ruleTester.run('harlanzw/prompt-weak-instruction', rule, {
       code: 'Try to use TypeScript.',
       errors: [{
         messageId: 'weak',
-        data: { found: 'Try to', suggestion: 'Always' },
-        suggestions: [{ messageId: 'strengthen', data: { suggestion: 'Always' }, output: 'Always use TypeScript.' }],
+        data: { found: 'Try to' },
       }],
     },
     {
       code: 'You could use classes.',
       errors: [{
         messageId: 'weak',
-        data: { found: 'could', suggestion: 'Must' },
-        suggestions: [{ messageId: 'strengthen', data: { suggestion: 'Must' }, output: 'You Must use classes.' }],
+        data: { found: 'could' },
       }],
     },
     {
       code: 'Consider using functional style.',
       errors: [{
         messageId: 'weak',
-        data: { found: 'Consider', suggestion: 'Must' },
-        suggestions: [{ messageId: 'strengthen', data: { suggestion: 'Must' }, output: 'Must using functional style.' }],
+        data: { found: 'Consider' },
       }],
     },
     {
       code: 'If possible, add tests.',
       errors: [{
         messageId: 'weak',
-        data: { found: 'If possible', suggestion: 'Must' },
-        suggestions: [{ messageId: 'strengthen', data: { suggestion: 'Must' }, output: 'Must, add tests.' }],
+        data: { found: 'If possible' },
       }],
     },
   ],
