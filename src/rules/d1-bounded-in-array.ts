@@ -55,7 +55,7 @@ export default createEslintRule<Options, MessageIds>({
     },
     schema: CHUNKER_SCHEMA as any,
     messages: {
-      unbounded: 'D1 allows 100 bound parameters per statement, and nothing here limits this list. Bind the list as one JSON parameter with `IN (SELECT value FROM json_each(?))`, loop over {{chunkers}}(...), or use a subquery.',
+      unbounded: 'D1 allows 100 bound parameters per statement, and nothing here limits this list. Filter with `inD1List(column, values)` from `@harlan-zw/nuxt-cloudflare/drizzle`, loop over {{chunkers}}(...), or use a subquery.',
     },
   },
   defaultOptions: [{ chunkers: DEFAULT_CHUNKERS }],

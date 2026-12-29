@@ -11,13 +11,17 @@ sql`site_id IN ${siteIds}`
 siteIds.map(() => '?').join(', ')
 ```
 
-## Better: one parameter for the list
+## Better: a filter for a list of any length
 
 ```ts
-inArray(sites.id, sql`(SELECT value FROM json_each(${JSON.stringify(siteIds)}))`)
+import { inD1List } from '@harlan-zw/nuxt-cloudflare/drizzle'
+
+db.delete(jobs).where(inD1List(jobs.siteId, siteIds))
 ```
 
-This uses the same index and keeps one statement. A loop over chunks splits a delete into several commits.
+`inD1List` sends a long list as one JSON parameter, so the statement stays whole. A loop over chunks splits a delete into several commits.
+
+In a prepared statement, write `id IN (SELECT value FROM json_each(?))` and bind `JSON.stringify(ids)`. Do this for long lists. SQLite plans each JSON list as 25 rows, so beside another condition a list of one or two items can make it read far more rows.
 
 ## Allowed lists
 
