@@ -1,5 +1,7 @@
 import type { ESLint, Linter } from 'eslint'
 import type { BaseOptions } from './base'
+import type { ChunkerOptions } from './d1-bounds'
+import type { LayerBoundaryOptions } from './layer-graph'
 import type { LinkRuleOptions } from './link-utils'
 import type { NuxtUiDesignOptions } from './rules/nuxt-ui-no-restyle'
 import type { ThemeTokenOptions } from './rules/vue-prefer-theme-tokens'
@@ -54,6 +56,8 @@ import promptUndefinedVariable from './prompt/rules/undefined-variable'
 import promptUnresolvedReference from './prompt/rules/unresolved-reference'
 import promptVagueTerm from './prompt/rules/vague-term'
 import promptWeakInstruction from './prompt/rules/weak-instruction'
+import d1BoundedInArray from './rules/d1-bounded-in-array'
+import d1BoundedInsertValues from './rules/d1-bounded-insert-values'
 import linkAsciiOnly from './rules/link-ascii-only'
 import linkLowercase from './rules/link-lowercase'
 import linkNoDoubleSlashes from './rules/link-no-double-slashes'
@@ -62,9 +66,12 @@ import linkNoWhitespace from './rules/link-no-whitespace'
 import linkRequireDescriptiveText from './rules/link-require-descriptive-text'
 import linkRequireHref from './rules/link-require-href'
 import linkTrailingSlash from './rules/link-trailing-slash'
+import noCatchEmptyFallback from './rules/no-catch-empty-fallback'
 import noSilentCatch from './rules/no-silent-catch'
 import noTestFileReads from './rules/no-test-file-reads'
 import nuxtAwaitNavigateTo from './rules/nuxt-await-navigate-to'
+import nuxtLayerBoundaries from './rules/nuxt-layer-boundaries'
+import nuxtNoQueryInRouteMiddleware from './rules/nuxt-no-query-in-route-middleware'
 import nuxtNoRandom from './rules/nuxt-no-random'
 import nuxtNoRedundantComponentImports from './rules/nuxt-no-redundant-component-imports'
 import nuxtNoRedundantImportMeta from './rules/nuxt-no-redundant-import-meta'
@@ -94,6 +101,7 @@ import vuePreferDefineEmitsObjectSyntax from './rules/vue-prefer-define-emits-ob
 import vuePreferThemeTokens from './rules/vue-prefer-theme-tokens'
 import vueRequireComposablePrefix from './rules/vue-require-composable-prefix'
 import vueValidTailwindClasses from './rules/vue-valid-tailwind-classes'
+import zodNoUncheckedCustom from './rules/zod-no-unchecked-custom'
 
 function defineRules<const TName extends string>(definitions: Record<TName, unknown>): Record<TName, unknown> {
   return definitions
@@ -116,6 +124,8 @@ const rules = defineRules({
   'ai-deslop-passive-voice': aiDeslopPassiveVoice,
   'ai-deslop-vue-ts-lang': aiDeslopVueTsLang,
   'ai-deslop-weak-opener': aiDeslopWeakOpener,
+  'd1-bounded-in-array': d1BoundedInArray,
+  'd1-bounded-insert-values': d1BoundedInsertValues,
   'docs-reference-no-status': docsReferenceNoStatus,
   'docs-retired-pointer': docsRetiredPointer,
   'docs-root-allowlist': docsRootAllowlist,
@@ -128,9 +138,12 @@ const rules = defineRules({
   'link-require-descriptive-text': linkRequireDescriptiveText,
   'link-require-href': linkRequireHref,
   'link-trailing-slash': linkTrailingSlash,
+  'no-catch-empty-fallback': noCatchEmptyFallback,
   'no-silent-catch': noSilentCatch,
   'no-test-file-reads': noTestFileReads,
   'nuxt-await-navigate-to': nuxtAwaitNavigateTo,
+  'nuxt-layer-boundaries': nuxtLayerBoundaries,
+  'nuxt-no-query-in-route-middleware': nuxtNoQueryInRouteMiddleware,
   'nuxt-no-random': nuxtNoRandom,
   'nuxt-no-redundant-component-imports': nuxtNoRedundantComponentImports,
   'nuxt-no-redundant-import-meta': nuxtNoRedundantImportMeta,
@@ -183,6 +196,7 @@ const rules = defineRules({
   'vue-prefer-theme-tokens': vuePreferThemeTokens,
   'vue-require-composable-prefix': vueRequireComposablePrefix,
   'vue-valid-tailwind-classes': vueValidTailwindClasses,
+  'zod-no-unchecked-custom': zodNoUncheckedCustom,
 })
 
 const plugin: ESLint.Plugin = {
@@ -358,6 +372,7 @@ plugin.configs!.nuxt = [
     plugins: { harlanzw: plugin },
     rules: {
       'harlanzw/nuxt-await-navigate-to': 'error',
+      'harlanzw/nuxt-no-query-in-route-middleware': 'error',
       'harlanzw/nuxt-no-random': 'error',
       'harlanzw/nuxt-no-redundant-component-imports': 'warn',
       'harlanzw/nuxt-no-redundant-import-meta': 'error',
@@ -661,6 +676,8 @@ const harlanzwWithPlugin: HarlanzwFactory = Object.assign(harlanzw, { plugin, de
 
 export type { BaseOptions } from './base'
 export { base } from './base'
+export type { ChunkerOptions } from './d1-bounds'
+export { type LayerBoundaryOptions, type LayerNode, readLayerGraph, type ReadLayerGraphOptions } from './layer-graph'
 export type { ComponentStyleOptions, NuxtUiDesignOptions } from './rules/nuxt-ui-no-restyle'
 export { harlanzwWithPlugin as harlanzw, plugin }
 export default harlanzwWithPlugin
@@ -676,9 +693,13 @@ export type RuleOptions = {
         ? [ValidClassOptions?]
         : K extends 'nuxt-ui-no-restyle'
           ? [NuxtUiDesignOptions?]
-          : K extends typeof LINK_RULES_WITH_OPTIONS[number]
-            ? [LinkRuleOptions]
-            : []
+          : K extends 'nuxt-layer-boundaries'
+            ? [LayerBoundaryOptions]
+            : K extends 'd1-bounded-in-array' | 'd1-bounded-insert-values'
+              ? [ChunkerOptions?]
+              : K extends typeof LINK_RULES_WITH_OPTIONS[number]
+                ? [LinkRuleOptions]
+                : []
 }
 
 export type Rules = {
