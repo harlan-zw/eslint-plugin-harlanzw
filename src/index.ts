@@ -3,6 +3,8 @@ import type { BaseOptions } from './base'
 import type { ChunkerOptions } from './d1-bounds'
 import type { LayerBoundaryOptions } from './layer-graph'
 import type { LinkRuleOptions } from './link-utils'
+import type { EmptyFallbackOptions } from './rules/no-catch-empty-fallback'
+import type { UnreadCatchErrorOptions } from './rules/no-unread-catch-error'
 import type { NuxtUiDesignOptions } from './rules/nuxt-ui-no-restyle'
 import type { ThemeTokenOptions } from './rules/vue-prefer-theme-tokens'
 import type { ValidClassOptions } from './rules/vue-valid-tailwind-classes'
@@ -67,8 +69,10 @@ import linkRequireDescriptiveText from './rules/link-require-descriptive-text'
 import linkRequireHref from './rules/link-require-href'
 import linkTrailingSlash from './rules/link-trailing-slash'
 import noCatchEmptyFallback from './rules/no-catch-empty-fallback'
+import noFetchErrorClass from './rules/no-fetch-error-class'
 import noSilentCatch from './rules/no-silent-catch'
 import noTestFileReads from './rules/no-test-file-reads'
+import noUnreadCatchError from './rules/no-unread-catch-error'
 import nuxtAwaitNavigateTo from './rules/nuxt-await-navigate-to'
 import nuxtLayerBoundaries from './rules/nuxt-layer-boundaries'
 import nuxtNoQueryInRouteMiddleware from './rules/nuxt-no-query-in-route-middleware'
@@ -139,8 +143,10 @@ const rules = defineRules({
   'link-require-href': linkRequireHref,
   'link-trailing-slash': linkTrailingSlash,
   'no-catch-empty-fallback': noCatchEmptyFallback,
+  'no-fetch-error-class': noFetchErrorClass,
   'no-silent-catch': noSilentCatch,
   'no-test-file-reads': noTestFileReads,
+  'no-unread-catch-error': noUnreadCatchError,
   'nuxt-await-navigate-to': nuxtAwaitNavigateTo,
   'nuxt-layer-boundaries': nuxtLayerBoundaries,
   'nuxt-no-query-in-route-middleware': nuxtNoQueryInRouteMiddleware,
@@ -678,6 +684,8 @@ export type { BaseOptions } from './base'
 export { base } from './base'
 export type { ChunkerOptions } from './d1-bounds'
 export { type LayerBoundaryOptions, type LayerNode, readLayerGraph, type ReadLayerGraphOptions } from './layer-graph'
+export type { EmptyFallbackOptions } from './rules/no-catch-empty-fallback'
+export type { UnreadCatchErrorOptions } from './rules/no-unread-catch-error'
 export type { ComponentStyleOptions, NuxtUiDesignOptions } from './rules/nuxt-ui-no-restyle'
 export { harlanzwWithPlugin as harlanzw, plugin }
 export default harlanzwWithPlugin
@@ -697,9 +705,13 @@ export type RuleOptions = {
             ? [LayerBoundaryOptions]
             : K extends 'd1-bounded-in-array' | 'd1-bounded-insert-values'
               ? [ChunkerOptions?]
-              : K extends typeof LINK_RULES_WITH_OPTIONS[number]
-                ? [LinkRuleOptions]
-                : []
+              : K extends 'no-catch-empty-fallback'
+                ? [EmptyFallbackOptions?]
+                : K extends 'no-unread-catch-error'
+                  ? [UnreadCatchErrorOptions?]
+                  : K extends typeof LINK_RULES_WITH_OPTIONS[number]
+                    ? [LinkRuleOptions]
+                    : []
 }
 
 export type Rules = {
