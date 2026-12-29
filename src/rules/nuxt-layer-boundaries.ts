@@ -4,7 +4,7 @@ import { compileGlob, normalizeModulePath } from '../layer-graph'
 import { createEslintRule } from '../utils'
 
 export const RULE_NAME = 'nuxt-layer-boundaries'
-export type MessageIds = 'undeclared' | 'private'
+export type MessageIds = 'undeclared' | 'private' | 'ambiguous'
 export type Options = [LayerBoundaryOptions]
 
 const ROOT_ALIAS_RE = /^(?:~~|@@)\//
@@ -15,7 +15,7 @@ interface CompiledLayer extends LayerNode {
 
 interface CompiledGraph {
   layers: CompiledLayer[]
-  prefixes: { prefix: string, layer: CompiledLayer }[]
+  prefixes: { prefix: string, layer: CompiledLayer, shared: boolean }[]
 }
 
 // ESLint passes one options object to every file of a config block, so the graph compiles once.
@@ -37,6 +37,7 @@ function compileGraph(options: LayerBoundaryOptions): CompiledGraph {
   }).sort((a, b) => b.dir.length - a.dir.length)
   const prefixes = layers
     .flatMap(layer => [layer.name, ...(layer.aliases ?? [])].map(prefix => ({ prefix, layer })))
+    .map((entry, _, all) => ({ ...entry, shared: all.some(other => other.prefix === entry.prefix && other.layer !== entry.layer) }))
     .sort((a, b) => b.prefix.length - a.prefix.length)
   const graph = { layers, prefixes }
   compiled.set(options, graph)
@@ -87,6 +88,7 @@ export default createEslintRule<Options, MessageIds>({
       },
     }],
     messages: {
+      ambiguous: 'Two layers answer to "{{prefix}}", so this import can resolve to either. Import the layer by its package name.',
       undeclared: '{{from}} does not declare {{to}}. Pass the value in from a layer that uses both, or add the dependency if it does not point back up the graph.',
       private: '"{{subpath}}" is private to {{to}}. Import one of its public paths, or export this value from one.',
     },
@@ -112,7 +114,7 @@ export default createEslintRule<Options, MessageIds>({
     if (!importer)
       return {}
 
-    function resolveTarget(specifier: string): { layer: CompiledLayer, subpath: string } | undefined {
+    function resolveTarget(specifier: string): { layer: CompiledLayer, subpath: string, ambiguous?: string } | undefined {
       if (specifier.startsWith('.')) {
         const path = posix.join(posix.dirname(file!), specifier)
         return ownerOf(path)
@@ -123,10 +125,10 @@ export default createEslintRule<Options, MessageIds>({
         const path = within(toPosix(specifier), root)
         return path ? ownerOf(path) : undefined
       }
-      for (const { prefix, layer } of graph.prefixes) {
+      for (const { prefix, layer, shared } of graph.prefixes) {
         const subpath = within(specifier, prefix)
         if (subpath !== undefined)
-          return { layer, subpath: normalizeModulePath(subpath) }
+          return { layer, subpath: normalizeModulePath(subpath), ambiguous: shared ? prefix : undefined }
       }
     }
 
@@ -137,6 +139,10 @@ export default createEslintRule<Options, MessageIds>({
         return
       const specifier = source.value.replace(/\?.*$/, '')
       const target = resolveTarget(specifier)
+      if (target?.ambiguous) {
+        context.report({ node: source, messageId: 'ambiguous', data: { prefix: target.ambiguous } })
+        return
+      }
       if (!target || target.layer === importer)
         return
       const data = { from: importer!.name, to: target.layer.name, subpath: target.subpath || '.' }

@@ -25,6 +25,9 @@ run({
     { code: `import { inArray as within } from 'drizzle-orm'\nwithin(sites.id, ids)`, errors: [{ messageId: 'unbounded' }] },
     // `let` can be reassigned after the literal.
     { code: `${imports}let ids = ['a']\ninArray(sites.id, ids)`, errors: [{ messageId: 'unbounded' }] },
+    // A `const` array still grows.
+    { code: `${imports}const ids: string[] = []\nfor (const row of rows) ids.push(row.id)\ninArray(sites.id, ids)`, errors: [{ messageId: 'unbounded' }] },
+    { code: `${imports}const ids = []\nids[ids.length] = row.id\ninArray(sites.id, ids)`, errors: [{ messageId: 'unbounded' }] },
     // The inner name is not the chunk.
     { code: `${imports}for (const ids of chunkD1Items(all)) { load(ids => inArray(sites.id, ids)) }`, errors: [{ messageId: 'unbounded' }] },
     // The index callback parameter is not the chunk.

@@ -12,6 +12,7 @@ It reads `import`, `export from`, `import()`, and `import('x')` types. It resolv
 | --- | --- |
 | `undeclared` | The importer does not list the other layer in `uses`. |
 | `private` | The path is not in the public list, or it is in the private list. |
+| `ambiguous` | Two layers have this alias, for example two directories with the name `_root`. |
 
 Imports inside one layer and imports of other packages are ignored.
 
@@ -55,7 +56,7 @@ List what is public. A list of private paths misses each new directory.
 
 Globs accept `*` and `**` only. Other syntax throws, because a pattern that cannot match would turn the rule off without a message. An unknown layer name in `uses` throws for the same reason.
 
-Paths compare without the file extension and without a trailing `/index`.
+Paths compare without the file extension and without a trailing `/index`. A glob that contains either one throws.
 
 ## Limits
 

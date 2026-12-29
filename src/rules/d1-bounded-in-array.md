@@ -12,7 +12,7 @@ for (const ids of chunkD1Items(siteIds))
   await db.select().from(sites).where(inArray(sites.id, ids))
 ```
 
-A `const` that holds one of these is allowed too. A `let` is not, because later code can replace it.
+A `const` that holds one of these is allowed too. A `let` is not, because later code can replace it. An array that `push`, `unshift`, `splice`, or an index assignment can grow is not allowed either.
 
 ## Options
 

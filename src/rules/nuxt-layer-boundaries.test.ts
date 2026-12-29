@@ -17,6 +17,8 @@ const graph: LayerBoundaryOptions = {
     { name: '@app/billing', dir: 'layers/pro/billing', aliases: ['#layers/billing'], uses: ['@app/core'] },
     { name: '@app/reports', dir: 'layers/pro/reports', uses: ['@app/core', '@app/billing'] },
     { name: '@app/web', dir: 'apps/web', uses: ['*'] },
+    { name: '@app/pro-root', dir: 'layers/pro/_root', aliases: ['#layers/_root'], uses: [] },
+    { name: '@app/site-root', dir: 'layers/site/_root', aliases: ['#layers/_root'], uses: [] },
   ],
 }
 const from = (filename: string, code: string) => ({ filename: join(process.cwd(), filename), code, options: [graph] as any })
@@ -54,6 +56,7 @@ run({
     { ...reports(`type X = typeof import('@app/billing/server/internal/x')`), errors: [{ messageId: 'private' }] },
     { ...reports(`export { x } from '@app/billing/server/internal/x'`), errors: [{ messageId: 'private' }] },
     { ...reports(`export * from '@app/billing'`), errors: [{ messageId: 'private' }] },
+    { ...reports(`import { x } from '#layers/_root/shared/x'`), errors: [{ messageId: 'ambiguous' }] },
     { ...from('layers/core/server/x.ts', `import { x } from '@app/billing/shared/plan'`), errors: [{ messageId: 'undeclared' }] },
     { ...from('layers/pro/billing/server/x.ts', `import { x } from '../../reports/shared/plan'`), errors: [{ messageId: 'undeclared' }] },
     { ...from('apps/web/server/x.ts', `import { x } from '@app/billing/server/internal/x'`), errors: [{ messageId: 'private' }] },
@@ -75,6 +78,9 @@ describe('layer graph options', () => {
 
   it('refuses glob syntax that it cannot match', () => {
     expect(() => compileGlob('shared/!(contracts)/**')).toThrow('Unsupported glob')
+    // Paths compare without these, so either pattern would match nothing.
+    expect(() => compileGlob('server/secret.ts')).toThrow('without the extension')
+    expect(() => compileGlob('server/exports/index')).toThrow('without the extension')
   })
 
   it('refuses a dependency on a layer that does not exist', () => {

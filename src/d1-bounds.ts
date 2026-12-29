@@ -25,6 +25,20 @@ export function calleeName(node: any): string | undefined {
     return callee.property.name
 }
 
+const GROWERS = new Set(['push', 'unshift', 'splice'])
+
+function growsArray(identifier: any): boolean {
+  let node = identifier
+  while (node.parent && unwrap(node.parent) !== node.parent)
+    node = node.parent
+  const member = node.parent
+  if (member?.type !== 'MemberExpression' || member.object !== node)
+    return false
+  if (member.parent.type === 'AssignmentExpression' && member.parent.left === member)
+    return true
+  return member.parent.type === 'CallExpression' && member.parent.callee === member && GROWERS.has(member.property.name)
+}
+
 function isSelect(node: any): boolean {
   let current = unwrap(node)
   while (current?.type === 'CallExpression') {
@@ -61,20 +75,21 @@ export function createBoundCheck(sourceCode: any, chunkers: readonly string[]): 
       : isBoundedChunkList(unwrap(call.callee)?.object)
   }
 
-  function definitionsOf(node: any): any[] {
+  function variableOf(node: any): any {
     for (let scope = sourceCode.getScope(node); scope; scope = scope.upper) {
       const variable = scope.set?.get(node.name)
       if (variable)
-        return variable.defs
+        return variable
     }
-    return []
   }
 
+  /** The initializer of a `const` that no later line can grow. */
   function constInit(node: any): any {
-    const [definition, ...rest] = definitionsOf(node)
-    return !rest.length && definition?.type === 'Variable' && definition.parent?.kind === 'const' && definition.node.id.type === 'Identifier'
-      ? definition.node.init
-      : undefined
+    const variable = variableOf(node)
+    const [definition, ...rest] = variable?.defs ?? []
+    if (rest.length || definition?.type !== 'Variable' || definition.parent?.kind !== 'const' || definition.node.id.type !== 'Identifier')
+      return undefined
+    return variable.references.some((reference: any) => growsArray(reference.identifier)) ? undefined : definition.node.init
   }
 
   function isBoundedChunkList(node: any): boolean {
@@ -99,7 +114,7 @@ export function createBoundCheck(sourceCode: any, chunkers: readonly string[]): 
       return true
     if (node?.type !== 'Identifier')
       return false
-    if (definitionsOf(node).some(definition => isChunkBinding(definition.name)))
+    if (variableOf(node)?.defs.some((definition: any) => isChunkBinding(definition.name)))
       return true
     const init = constInit(node)
     return !!init && isBounded(init)

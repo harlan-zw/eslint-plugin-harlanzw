@@ -49,6 +49,8 @@ export function normalizeModulePath(path: string): string {
 export function compileGlob(glob: string): RegExp {
   if (UNSUPPORTED_GLOB_RE.test(glob))
     throw new Error(`Unsupported glob "${glob}". Use only * and **.`)
+  if (normalizeModulePath(glob) !== glob)
+    throw new Error(`Glob "${glob}" would match nothing. Write it without the extension or a trailing /index.`)
   const source = glob
     .split('/')
     .map(part => part === '**' ? '**' : part.replace(REGEXP_SPECIAL_RE, '\\$&').replaceAll('*', '[^/]*'))
