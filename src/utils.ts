@@ -4,6 +4,8 @@ import type { Rule } from 'eslint'
 
 // @keep-sorted
 const hasDocs = [
+  'd1-bounded-in-array',
+  'd1-bounded-insert-values',
   'link-ascii-only',
   'link-lowercase',
   'link-no-double-slashes',
@@ -12,7 +14,9 @@ const hasDocs = [
   'link-require-descriptive-text',
   'link-require-href',
   'link-trailing-slash',
+  'no-catch-empty-fallback',
   'no-test-file-reads',
+  'nuxt-layer-boundaries',
   'nuxt-no-random',
   'nuxt-no-redundant-component-imports',
   'nuxt-no-redundant-import-meta',

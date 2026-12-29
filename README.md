@@ -49,6 +49,8 @@ The rules are organized into the following categories:
 | [`link-trailing-slash`](./src/rules/link-trailing-slash.md) | enforce trailing slash consistency on URL paths |
 | **Nuxt** | |
 | [`nuxt-await-navigate-to`](./src/rules/nuxt-await-navigate-to.md) | enforce awaiting `navigateTo()` calls |
+| [`nuxt-layer-boundaries`](./src/rules/nuxt-layer-boundaries.md) | restrict imports between layers to declared dependencies and public paths |
+| [`nuxt-no-query-in-route-middleware`](./src/rules/nuxt-no-query-in-route-middleware.ts) | disallow queries and watchers in route middleware, where nothing disposes them |
 | [`nuxt-no-random`](./src/rules/nuxt-no-random.md) | disallow random values during SSR rendering |
 | [`nuxt-no-redundant-component-imports`](./src/rules/nuxt-no-redundant-component-imports.md) | disallow `#components` imports used only as Vue template tags |
 | [`nuxt-no-redundant-import-meta`](./src/rules/nuxt-no-redundant-import-meta.md) | disallow redundant `import.meta.server` or `import.meta.client` checks in scoped components |
@@ -74,10 +76,14 @@ The rules are organized into the following categories:
 | [`vue-prefer-define-emits-object-syntax`](./src/rules/vue-prefer-define-emits-object-syntax.ts) | prefer Vue 3.3+ object syntax for `defineEmits` over call signatures |
 | [`vue-require-composable-prefix`](./src/rules/vue-require-composable-prefix.ts) | enforce `use*` prefix for functions using Vue reactivity |
 | **General** | |
+| [`d1-bounded-in-array`](./src/rules/d1-bounded-in-array.md) | require a fixed or chunked list in Drizzle `inArray()` on Cloudflare D1 |
+| [`d1-bounded-insert-values`](./src/rules/d1-bounded-insert-values.md) | require a fixed or chunked list in a multi-row Drizzle insert on Cloudflare D1 |
+| [`no-catch-empty-fallback`](./src/rules/no-catch-empty-fallback.md) | disallow returning an empty value when an async read fails |
 | [`no-silent-catch`](./src/rules/no-silent-catch.md) | disallow silently swallowing errors in `.catch()` or `try/catch` |
 | [`no-test-file-reads`](./src/rules/no-test-file-reads.md) | warn when tests read files instead of exercising exported behaviour |
 | [`prefer-node-style-text`](./src/rules/prefer-node-style-text.ts) | prefer Node.js `styleText()` over raw ANSI escape codes |
 | [`prefer-satisfies`](./src/rules/prefer-satisfies.md) | prefer `satisfies` over a widening type annotation on object literals |
+| [`zod-no-unchecked-custom`](./src/rules/zod-no-unchecked-custom.ts) | disallow `z.custom<T>()` without a check |
 | **AI Deslop** | |
 | [`ai-deslop-adverbs`](./src/prompt/rules/deslop-adverbs.ts) | remove unnecessary adverbs that add no meaning (e.g. "significantly", "fundamentally") |
 | [`ai-deslop-autolink`](./src/prompt/rules/deslop-autolink.ts) | auto-link first mention of known tech terms to their canonical URLs |
