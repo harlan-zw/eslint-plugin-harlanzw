@@ -76,8 +76,100 @@ run({
         }
       }
     `,
+    // An explicit `void` says that an event handler does not wait
+    $`
+      const open = () => {
+        void navigateTo('/open')
+      }
+    `,
+    $`
+      function leave() {
+        void (external ? navigateTo(url, { external }) : navigateTo('/'))
+      }
+    `,
+    // The await reaches the call through a choice
+    $`
+      async function leave() {
+        await (done ? navigateTo('/done') : navigateTo('/next'))
+      }
+    `,
+    $`
+      await (redirect && navigateTo(redirect))
+    `,
+    $`
+      async function leave() {
+        await (navigateTo('/done') as Promise<void>)
+      }
+    `,
+    // The await covers the whole chain, or a group of promises
+    $`
+      async function leave() {
+        await Promise.resolve(navigateTo('/done')).finally(() => stop())
+        await navigateTo('/next').catch(error => report(error))
+        await Promise.all([navigateTo('/last'), save()])
+      }
+    `,
+    // The server never runs this redirect
+    $`
+      if (import.meta.client && wantsReport.value)
+        void navigateTo('/reports', { replace: true })
+    `,
   ],
   invalid: [
+    // The redirect must stop the server render, so `void` loses it
+    {
+      code: $`
+        void navigateTo('/')
+      `,
+      errors: [{ messageId: 'mustAwaitNavigateTo' }],
+    },
+    {
+      code: $`
+        export default defineNuxtRouteMiddleware(() => {
+          if (!user.value)
+            void navigateTo('/login')
+        })
+      `,
+      errors: [{ messageId: 'mustReturnFromMiddleware' }],
+    },
+    {
+      code: $`
+        addRouteMiddleware('auth', async (to) => {
+          void (to.query.next ? navigateTo('/next') : navigateTo('/login'))
+        })
+      `,
+      errors: [{ messageId: 'mustReturnFromMiddleware' }, { messageId: 'mustReturnFromMiddleware' }],
+    },
+    {
+      code: $`
+        if (!import.meta.client)
+          void navigateTo('/reports')
+      `,
+      errors: [{ messageId: 'mustAwaitNavigateTo' }],
+    },
+    // Nothing waits for the chain
+    {
+      code: $`
+        function leave() {
+          navigateTo('/next').catch(error => report(error))
+        }
+      `,
+      errors: [{ messageId: 'mustAwaitOrReturnNavigateTo' }],
+    },
+    // The condition is awaited, not the navigation
+    {
+      code: $`
+        async function leave() {
+          await (navigateTo('/') ? first() : second())
+        }
+      `,
+      output: $`
+        async function leave() {
+          await (await navigateTo('/') ? first() : second())
+        }
+      `,
+      errors: [{ messageId: 'mustAwaitOrReturnNavigateTo' }],
+    },
     // Non-awaited navigateTo in function
     {
       code: $`

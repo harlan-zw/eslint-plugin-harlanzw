@@ -11,7 +11,9 @@ const issues = await loadIssues().catch((error) => {
 })
 ```
 
-It reports `[]`, `{}`, `new Map()`, `new Set()`, and `0` from a `.catch()` handler, or from the `catch` of a `try` that awaits.
+It reports `[]`, `{}`, `new Map()`, `new Set()`, and `0` from a `.catch()` handler, from a second `.then()` handler, or from the `catch` of a `try` that awaits. An object that holds only empty values, such as `{ rows: [], total: 0, nextCursor: null }`, is empty too.
+
+One known error that leaves does not help the others. After `if (isTransient(error)) throw error`, a `return []` still answers "nothing" for every unknown failure, so it is reported.
 
 ## Alternatives
 
@@ -24,6 +26,32 @@ const issues = await loadIssues().then(
 )
 ```
 
-`null` is allowed, because the type makes the caller check it.
+If one error really means "nothing", answer that one and rethrow the rest:
 
-A `try` without `await` is ignored: it guards a parse, where an empty value is a normal answer. The rule is off in every preset and has no options.
+```ts
+const files = await readdir(dir).catch((error) => {
+  if (error.code === 'ENOENT')
+    return []
+  throw error
+})
+```
+
+`null` is allowed, because the type makes the caller check it. An object with an outcome field, such as `ok: false` or `status: 0`, is allowed too.
+
+A `try` without `await` is ignored: it guards a parse, where an empty value is a normal answer.
+
+## Options
+
+`fallbackCalls` lists helpers that take the error and return a fallback. The rule then checks their arguments:
+
+```js
+export default {
+  'harlanzw/no-catch-empty-fallback': ['error', { fallbackCalls: ['recoverWithFallback'] }],
+}
+```
+
+```ts
+loadIssues().catch(error => recoverWithFallback('issues', error, []))
+```
+
+The rule is off in every preset.

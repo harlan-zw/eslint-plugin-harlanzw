@@ -1,43 +1,78 @@
-import type { TSESTree } from '@typescript-eslint/utils'
+import { calleeName, receiver, unwrap } from '../ast-utils'
+import { awaitsInTry, isFunctionValue, rejectionHandler, walkBody } from '../catch-utils'
 import { createEslintRule } from '../utils'
 
 export const RULE_NAME = 'no-catch-empty-fallback'
 export type MessageIds = 'emptyFallback'
-export type Options = []
-
-type FunctionNode = TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression
+export interface EmptyFallbackOptions {
+  /** Helpers that take the error and return a fallback, such as `recoverWithFallback('scope', error, [])`. */
+  fallbackCalls?: string[]
+}
+export type Options = [EmptyFallbackOptions?]
 
 const COLLECTIONS = new Set(['Map', 'Set'])
+/** Fields whose `false` or `0` tells the caller about the failure. */
+const OUTCOME_FIELD = /^(?:ok|success|succeeded|available|loaded|ready|known|complete|status|statusCode|code)$/i
 
-function unwrap(node: TSESTree.Node | null | undefined): TSESTree.Node | null | undefined {
-  while (node?.type === 'TSAsExpression' || node?.type === 'TSSatisfiesExpression' || node?.type === 'TSTypeAssertion')
-    node = node.expression
-  return node
-}
-
-function emptyValue(node: TSESTree.Node | null | undefined): string | undefined {
+/** `[]`, `{}`, `0`, `new Map()`, or an object that holds nothing else. */
+function isEmptyValue(node: any): boolean {
   node = unwrap(node)
-  if (node?.type === 'ArrayExpression' && node.elements.length === 0)
-    return '[]'
-  if (node?.type === 'ObjectExpression' && node.properties.length === 0)
-    return '{}'
-  if (node?.type === 'NewExpression' && node.arguments.length === 0 && node.callee.type === 'Identifier' && COLLECTIONS.has(node.callee.name))
-    return `new ${node.callee.name}()`
-  if (node?.type === 'Literal' && node.value === 0)
-    return '0'
+  switch (node?.type) {
+    case 'ArrayExpression':
+      return node.elements.length === 0
+    case 'Literal':
+      return node.value === 0
+    case 'NewExpression':
+      return node.arguments.length === 0 && COLLECTIONS.has(node.callee.name)
+    case 'CallExpression':
+      return calleeName(node) === 'resolve' && receiver(node)?.name === 'Promise' && isEmptyValue(node.arguments[0])
+    case 'ObjectExpression':
+      return node.properties.length === 0
+        || (node.properties.every((property: any) => property.type === 'Property' && !OUTCOME_FIELD.test(property.key.name ?? property.key.value) && (isEmptyValue(property.value) || saysNothing(property.value)))
+          && node.properties.some((property: any) => isEmptyValue(property.value)))
+    default:
+      return false
+  }
 }
 
-const NESTED = new Set(['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration', 'ClassExpression', 'ClassDeclaration'])
+/** `cursor: null` or `hasMore: false` beside an empty list. */
+function saysNothing(node: any): boolean {
+  const value = unwrap(node)
+  return (value.type === 'Identifier' && value.name === 'undefined')
+    || (value.type === 'Literal' && [null, '', false].includes(value.value))
+}
 
-/** Visits the statements of one function body. Nested functions run at another time, so they are skipped. */
-function walk(node: any, keys: Record<string, readonly string[]>, visit: (node: any) => void): void {
-  visit(node)
-  for (const key of keys[node.type] ?? []) {
-    for (const child of [node[key]].flat()) {
-      if (child?.type && !NESTED.has(child.type))
-        walk(child, keys, visit)
-    }
+/** Reports whether a test refuses a known error: `!isMissing(error)` or `error.code !== 'ENOENT'`. */
+function isNegative(test: any): boolean {
+  if (test.type === 'LogicalExpression') {
+    return test.operator === '||'
+      ? isNegative(test.left) || isNegative(test.right)
+      : isNegative(test.left) && isNegative(test.right)
   }
+  return (test.type === 'UnaryExpression' && test.operator === '!') || (test.type === 'BinaryExpression' && ['!==', '!='].includes(test.operator))
+}
+
+function endsInThrow(node: any): boolean {
+  const last = node?.type === 'BlockStatement' ? node.body.at(-1) : node
+  return last?.type === 'ThrowStatement'
+}
+
+/**
+ * Reports whether only a known error reaches this return, while the handler rethrows the rest.
+ * `if (isTransient(error)) throw error; return []` still answers "nothing" for every unknown failure.
+ */
+function answersKnownError(statement: any, body: any): boolean {
+  for (let node = statement; node !== body; node = node.parent) {
+    const { parent } = node
+    if (parent.type === 'IfStatement' && node !== parent.test && isNegative(parent.test) === (node === parent.alternate))
+      return true
+    if (parent.type === 'SwitchCase' && parent.test)
+      return true
+    const earlier = parent.type === 'BlockStatement' ? parent.body.slice(0, parent.body.indexOf(node)) : []
+    if (earlier.some((sibling: any) => sibling.type === 'IfStatement' && isNegative(sibling.test) && endsInThrow(sibling.consequent)))
+      return true
+  }
+  return false
 }
 
 export default createEslintRule<Options, MessageIds>({
@@ -47,49 +82,57 @@ export default createEslintRule<Options, MessageIds>({
     docs: {
       description: 'disallow returning an empty value when an async read fails, because the caller cannot tell a failure from "no data"',
     },
-    schema: [],
+    schema: [{
+      type: 'object',
+      additionalProperties: false,
+      properties: { fallbackCalls: { type: 'array', items: { type: 'string' }, uniqueItems: true } },
+    }],
     messages: {
       emptyFallback: 'This returns `{{value}}` when the read fails, so the caller sees a real answer of "nothing". Let it throw, or return a failed variant that the caller must handle.',
     },
   },
-  defaultOptions: [],
-  create(context) {
+  defaultOptions: [{ fallbackCalls: [] }],
+  create(context, [options]) {
     const keys = context.sourceCode.visitorKeys as Record<string, readonly string[]>
+    const fallbackCalls = options!.fallbackCalls!
 
-    function report(node: TSESTree.Node | null | undefined): void {
-      const value = emptyValue(node)
-      if (value)
-        context.report({ node: node!, messageId: 'emptyFallback', data: { value } })
+    function report(node: any): void {
+      if (!isEmptyValue(node))
+        return
+      const text = context.sourceCode.getText(unwrap(node)).replace(/\s+/g, ' ')
+      context.report({ node, messageId: 'emptyFallback', data: { value: text.length > 60 ? '{ ... }' : text } })
     }
 
-    function checkReturns(block: TSESTree.BlockStatement): void {
-      walk(block, keys, (node) => {
+    function checkReturns(block: any): void {
+      let throws = false
+      const returns: any[] = []
+      walkBody(block, keys, (node) => {
+        throws ||= node.type === 'ThrowStatement'
         if (node.type === 'ReturnStatement')
-          report(node.argument)
+          returns.push(node)
       })
+      for (const statement of returns) {
+        if (!throws || !answersKnownError(statement, block))
+          report(statement.argument)
+      }
     }
 
     return {
       CallExpression(node) {
-        if (node.callee.type !== 'MemberExpression' || node.callee.property.type !== 'Identifier' || node.callee.property.name !== 'catch')
-          return
-        const handler = node.arguments[0] as FunctionNode | undefined
-        if (handler?.type !== 'ArrowFunctionExpression' && handler?.type !== 'FunctionExpression')
+        if (fallbackCalls.includes(calleeName(node) ?? '')) {
+          for (const argument of node.arguments as any[])
+            report(isFunctionValue(argument) && argument.body.type !== 'BlockStatement' ? argument.body : argument)
+        }
+        const handler = rejectionHandler(node)
+        if (!isFunctionValue(handler))
           return
         if (handler.body.type === 'BlockStatement')
           checkReturns(handler.body)
         else
           report(handler.body)
       },
-      // A `try` without `await` guards a synchronous parse, where an empty value is a normal answer.
       TryStatement(node) {
-        if (!node.handler)
-          return
-        let awaits = false
-        walk(node.block, keys, (child) => {
-          awaits ||= child.type === 'AwaitExpression' || (child.type === 'ForOfStatement' && child.await)
-        })
-        if (awaits)
+        if (node.handler && awaitsInTry(node, keys))
           checkReturns(node.handler.body)
       },
     }

@@ -368,4 +368,4 @@ export function createReactivityChecker(vueImports: Set<string>, nonVueImports: 
 }
 
 // Re-export commonly used AST utilities for convenience
-export { isAwaited, isFunctionCall, isInFunction, isReturned } from './ast-utils'
+export { isFunctionCall, isInFunction, isReturned } from './ast-utils'

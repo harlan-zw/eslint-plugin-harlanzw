@@ -2,10 +2,6 @@ import type { TSESTree } from '@typescript-eslint/utils'
 
 const REGEX_1 = /^(\s*)/
 
-export function isAwaited(node: TSESTree.CallExpression): boolean {
-  return node.parent?.type === 'AwaitExpression'
-}
-
 export function isReturned(node: TSESTree.CallExpression): boolean {
   let parent: TSESTree.Node | undefined = node.parent
   while (parent) {
@@ -134,4 +130,25 @@ export function findContainingStatement(node: TSESTree.Node): TSESTree.Node {
  */
 export function getStatementIndentation(statement: TSESTree.Node, sourceCode: any): string {
   return sourceCode.text.slice(sourceCode.getIndexFromLoc(statement.loc.start)).match(REGEX_1)?.[1] || ''
+}
+
+/** Removes the TypeScript and optional chain wrappers around an expression. */
+export function unwrap(node: any): any {
+  while (['TSAsExpression', 'TSTypeAssertion', 'TSNonNullExpression', 'TSSatisfiesExpression', 'ChainExpression'].includes(node?.type))
+    node = node.expression
+  return node
+}
+
+export function calleeName(node: any): string | undefined {
+  const callee = unwrap(node?.callee)
+  if (callee?.type === 'Identifier')
+    return callee.name
+  if (callee?.type === 'MemberExpression' && !callee.computed && callee.property?.type === 'Identifier')
+    return callee.property.name
+}
+
+/** The object of a method call: `ids` in `ids.map(...)`. */
+export function receiver(node: any): any {
+  const callee = unwrap(node?.callee)
+  return callee?.type === 'MemberExpression' ? unwrap(callee.object) : undefined
 }

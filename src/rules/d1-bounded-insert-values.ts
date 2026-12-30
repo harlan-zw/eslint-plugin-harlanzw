@@ -1,12 +1,11 @@
 import type { ChunkerOptions } from '../d1-bounds'
-import { calleeName, CHUNKER_SCHEMA, createBoundCheck, DEFAULT_CHUNKERS, unwrap } from '../d1-bounds'
+import { calleeName, receiver, unwrap } from '../ast-utils'
+import { CHUNKER_SCHEMA, createBindings, createBoundCheck, createListCheck, DEFAULT_CHUNKERS } from '../d1-bounds'
 import { createEslintRule } from '../utils'
 
 export const RULE_NAME = 'd1-bounded-insert-values'
-export type MessageIds = 'unbounded'
+export type MessageIds = 'unbounded' | 'handCounted'
 export type Options = [ChunkerOptions?]
-
-const LIST_METHODS = new Set(['map', 'filter', 'flatMap', 'slice', 'concat', 'from', 'toSorted'])
 
 export default createEslintRule<Options, MessageIds>({
   name: RULE_NAME,
@@ -18,46 +17,52 @@ export default createEslintRule<Options, MessageIds>({
     schema: CHUNKER_SCHEMA as any,
     messages: {
       unbounded: 'D1 allows 100 bound parameters per statement, and each row uses one per column. Insert the chunks of {{chunkers}}(...), with a size that comes from the table.',
+      handCounted: 'This chunk size does not come from the table. Drizzle also binds the default of each column that the row leaves out, so a row can cost more parameters than its fields. Use `Object.keys(getTableColumns(table)).length` as the parameters per item.',
     },
   },
   defaultOptions: [{ chunkers: DEFAULT_CHUNKERS }],
   create(context, [options]) {
     const chunkers = options!.chunkers!
-    const isBounded = createBoundCheck(context.sourceCode, chunkers)
+    const bindings = createBindings(context.sourceCode)
+    const { resolve } = bindings
+    const isBounded = createBoundCheck(context.sourceCode, bindings, { chunkers })
+    const isSizedByTable = createBoundCheck(context.sourceCode, bindings, { chunkers, acceptsChunker: call => !isHandCounted(call.arguments[1]) })
+    const isList = createListCheck(bindings)
 
-    function isList(node: any): boolean {
-      node = unwrap(node)
-      if (node?.type === 'ArrayExpression')
+    /** A number, or the fields of one row. A chunker with no plan never saw the table. */
+    function isHandCounted(plan: any): boolean {
+      if (!plan)
         return true
-      if (node?.type === 'CallExpression')
-        return LIST_METHODS.has(calleeName(node) ?? '')
-      if (node?.type !== 'Identifier')
+      plan = resolve(plan)
+      if (plan?.type === 'CallExpression')
+        plan = resolve(plan.arguments[0])
+      if (plan?.type === 'ObjectExpression')
+        plan = resolve(plan.properties.find((property: any) => ['parametersPerItem', 'itemsPerStatement'].includes(property.key?.name))?.value)
+      if (plan?.type === 'Literal')
+        return typeof plan.value === 'number'
+      const keys = plan?.type === 'MemberExpression' && plan.property.name === 'length' ? unwrap(plan.object) : undefined
+      if (keys?.type !== 'CallExpression' || receiver(keys)?.name !== 'Object')
         return false
-      for (let scope: any = context.sourceCode.getScope(node); scope; scope = scope.upper) {
-        const definition = scope.set?.get(node.name)?.defs[0]
-        if (!definition)
-          continue
-        const annotation = definition.name?.typeAnnotation?.typeAnnotation
-        if (annotation) {
-          return annotation.type === 'TSArrayType'
-            || annotation.type === 'TSTypeOperator'
-            || ['Array', 'ReadonlyArray'].includes(annotation.typeName?.name)
-        }
-        return definition.type === 'Variable' && definition.node.id === definition.name && !!definition.node.init && isList(definition.node.init)
-      }
-      return false
+      return resolve(keys.arguments[0])?.type !== 'CallExpression'
     }
 
     return {
       CallExpression(node) {
         if (calleeName(node) !== 'values')
           return
-        const insert = unwrap((unwrap(node.callee) as any).object)
+        const insert = receiver(node)
         if (insert?.type !== 'CallExpression' || calleeName(insert) !== 'insert')
           return
         const rows = node.arguments[0]
-        if (rows && isList(rows) && !isBounded(rows))
-          context.report({ node: rows, messageId: 'unbounded', data: { chunkers: chunkers.join(' or ') } })
+        if (!rows)
+          return
+        if (!isBounded(rows)) {
+          if (isList(rows))
+            context.report({ node: rows, messageId: 'unbounded', data: { chunkers: chunkers.join(' or ') } })
+        }
+        else if (!isSizedByTable(rows)) {
+          context.report({ node: rows, messageId: 'handCounted' })
+        }
       },
     }
   },

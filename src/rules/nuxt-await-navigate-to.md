@@ -9,7 +9,11 @@ When using Nuxt's `navigateTo()` function, it returns a Promise that should be h
 This rule enforces two requirements:
 
 1. **Top-level usage** (Vue script setup): `navigateTo()` calls must be awaited
-2. **Function usage**: `navigateTo()` calls must be either awaited or returned
+2. **Function usage**: `navigateTo()` calls must be awaited, returned, or marked with `void`
+
+`void navigateTo('/next')` says that an event handler or a watcher does not wait for the navigation. It is not enough in two places. At the top level of `<script setup>`, the server render does not wait for the redirect, unless the code is inside `if (import.meta.client)`. Route middleware must return the navigation, or the first navigation continues.
+
+The rule follows a choice, a chain and a group: `await (done ? navigateTo('/a') : navigateTo('/b'))`, `await navigateTo('/a').catch(report)`, and `await Promise.all([navigateTo('/a'), save()])` are correct.
 
 ## Wrong
 
@@ -27,6 +31,9 @@ async function asyncHandler() {
   // ❌ Missing await or return
   navigateTo('/async')
 }
+
+// ❌ The server render does not wait for this redirect
+void navigateTo('/login')
 </script>
 ```
 
@@ -45,6 +52,11 @@ async function handleNavigationAwaited() {
 function handleNavigationReturned() {
   // ✅ Properly returned from function
   return navigateTo('/dashboard')
+}
+
+function handleClick() {
+  // ✅ The handler does not wait
+  void navigateTo('/dashboard')
 }
 
 async function conditionalNavigation(condition) {
